@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kevin Casino Mini App</title>
+    <script src="https://telegram.org"></script>
+    <script src="https://jsdelivr.net"></script> <!-- Для Crash графика -->
+    <style>
+        :root { --gold: #ffd700; --dark: #1a1a1a; --accent: #ff4500; }
+        body { background: var(--dark); color: white; font-family: 'Arial', sans-serif; margin: 0; overflow-x: hidden; }
+        .app-container { padding: 15px; }
+        
+        /* Header & Profile */
+        .profile-card { background: #2a2a2a; border-radius: 15px; padding: 15px; border-left: 5px solid var(--gold); margin-bottom: 20px; }
+        .balance { font-size: 24px; color: var(--gold); font-weight: bold; }
+        
+        /* Game Grid */
+        .game-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .game-card { background: #333; border-radius: 10px; height: 100px; display: flex; align-items: center; justify-content: center; font-weight: bold; cursor: pointer; border: 1px solid #444; transition: 0.3s; }
+        .game-card:hover { transform: scale(1.05); border-color: var(--gold); }
+
+        /* Crash Graph Section */
+        #crash-canvas { width: 100%; background: #000; border-radius: 10px; margin-top: 10px; }
+
+        /* Admin Panel */
+        .admin-panel { background: #900; padding: 10px; border-radius: 10px; margin-top: 20px; display: none; }
+        
+        .btn { background: var(--gold); color: black; border: none; padding: 10px; border-radius: 5px; font-weight: bold; width: 100%; margin-top: 5px; }
+        .tab-menu { display: flex; justify-content: space-around; background: #111; padding: 10px; position: fixed; bottom: 0; width: 100%; }
+    </style>
+</head>
+<body>
+
+<div class="app-container" id="main-screen">
+    <div class="profile-card">
+        <div id="user-name">Загрузка...</div>
+        <div class="balance" id="user-balance">0 $</div>
+        <div id="clan-tag" style="color: #aaa; font-size: 12px;">Без клана</div>
+    </div>
+
+    <h3>🎰 Игровой зал</h3>
+    <div class="game-grid">
+        <div class="game-card" onclick="playGame('Crash')">📈 CRASH</div>
+        <div class="game-card" onclick="playGame('Slots')">🎰 BONANZA</div>
+        <div class="game-card" onclick="playGame('Plinko')">🎯 PLINKO</div>
+        <div class="game-card" onclick="playGame('Mines')">💣 САПЕР</div>
+    </div>
+
+    <!-- Crash Game Visual -->
+    <div id="crash-box" style="display:none;">
+        <canvas id="crash-canvas"></canvas>
+        <div id="crash-multiplier" style="text-align:center; font-size: 30px; color: var(--gold);">1.00x</div>
+        <button class="btn" onclick="placeBet('crash')">СТАВКА</button>
+    </div>
+
+    <!-- Admin Section -->
+    <div id="admin-section" class="admin-panel">
+        <h4>Управление Kevin</h4>
+        <input type="text" id="target-id" placeholder="ID игрока">
+        <button class="btn" onclick="adminAction('addMoney')">Дать денег</button>
+        <button class="btn" onclick="adminAction('ban')">Бан / Разбан</button>
+    </div>
+</div>
+
+<div class="tab-menu">
+    <span onclick="showTab('main')">🏠 Игры</span>
+    <span onclick="showTab('clans')">👥 Кланы</span>
+    <span onclick="showTab('profile')">👤 Профиль</span>
+</div>
+
+<script>
+    // Инициализация Telegram
+    const tg = window.Telegram.WebApp;
+    tg.expand();
+
+    let user = {
+        name: tg.initDataUnsafe.user?.first_name || "Игрок",
+        id: tg.initDataUnsafe.user?.id || 0,
+        balance: 1000000,
+        premium: false,
+        clan: null
+    };
+
+    // Логика базы данных (Имитация MongoDB через LocalStorage для примера)
+    // В реале тут должен быть fetch('://your-backend.com...')
+    function saveData() {
+        localStorage.setItem('casino_user_' + user.id, JSON.stringify(user));
+    }
+
+    function updateUI() {
+        document.getElementById('user-name').innerText = user.name;
+        document.getElementById('user-balance').innerText = user.balance.toLocaleString() + " $";
+        if(user.name === "Kevin") document.getElementById('admin-section').style.display = 'block';
+    }
+
+    // ЛОГИКА CRASH ГРАФИКА
+    let crashMultiplier = 1.0;
+    let crashInterval;
+    function startCrash() {
+        crashMultiplier = 1.0;
+        document.getElementById('crash-box').style.display = 'block';
+        crashInterval = setInterval(() => {
+            crashMultiplier += 0.02;
+            document.getElementById('crash-multiplier').innerText = crashMultiplier.toFixed(2) + "x";
+            if(Math.random() < 0.01) { // Шанс падения
+                clearInterval(crashInterval);
+                alert("BOOM! Crash на " + crashMultiplier.toFixed(2));
+            }
+        }, 100);
+    }
+
+    // КЛАНОВАЯ СИСТЕМА
+    function joinClan(clanName) {
+        if(user.balance >= 10000000) {
+            user.clan = clanName;
+            alert("Вы вступили в клан " + clanName);
+            saveData();
+        } else {
+            alert("Нужно 10кк для вступления");
+        }
+    }
+
+    // АДМИН ПАНЕЛЬ
+    function adminAction(type) {
+        let target = document.getElementById('target-id').value;
+        if(type === 'addMoney') {
+            user.balance += 100000000;
+            alert("Выдано 100кк");
+        }
+        updateUI();
+        saveData();
+    }
+
+    // Налог каждые 3 часа (имитация)
+    setInterval(() => {
+        if(user.balance >= 20000000) {
+            user.balance -= 20000000;
+            alert("Списан налог 20кк");
+            updateUI();
+            saveData();
+        }
+    }, 10800000); 
+
+    // Смена ника и цвета (Профиль)
+    function changeName(newName, color) {
+        let price = color ? 15000000 : 10000000;
+        if(user.balance >= price) {
+            user.balance -= price;
+            user.name = newName;
+            document.getElementById('user-name').style.color = color || 'white';
+            updateUI();
+            saveData();
+        }
+    }
+
+    window.onload = () => {
+        updateUI();
+    };
+</script>
+</body>
+</html>
